@@ -103,6 +103,10 @@ if (config.get<boolean>("useCSRFProtection") === true) {
 app.all(/^\/(?!oauth2redirect|health|logout).*$/, authCheckerUserOnlyFilter);
 app.all(/^\/(?!oauth2redirect|health|logout).*$/, serviceFilter);
 app.all(/^\/(?!oauth2redirect|health|logout).*$/, adminWebRoleAuthorizerFilter);
+app.use((req, res, next) => {
+  res.locals.currentPath = req.path.toLowerCase().replace(/\/$/, "") || "/";
+  next();
+});
 app.use("/", importAll(path.join(__dirname, "routes")));
 
 // returning "not found" page for requests with paths not resolved by the router

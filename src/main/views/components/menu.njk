@@ -2,39 +2,54 @@
   navigation: [
     adminWebAuthorization.canImportDefinition and {
       href: "/import",
-      text: "Import Case Definition"
+      text: "Import Case Definition",
+      current: currentPath == "/import"
     },
     adminWebAuthorization.canImportDefinition and elasticSearchReindexEnabled and {
       href: "/reindex",
-      text: "Reindex Tasks"
+      text: "Reindex Tasks",
+      current: currentPath == "/reindex"
     },
     adminWebAuthorization.canManageUserProfile and {
       href: "/jurisdiction?dest=userprofiles",
-      text: "Manage User Profiles"
+      text: "Manage User Profiles",
+      current: currentPath == "/jurisdiction" and destination == "userprofiles",
+      active: currentPath in ["/userprofiles", "/createuser", "/updateuser"]
+        or (currentPath == "/deleteitem" and itemToDelete == "user")
     },
     adminWebAuthorization.canManageUserRole and {
       href: "/user-roles",
-      text: "Manage User Roles"
+      text: "Manage User Roles",
+      current: currentPath == "/user-roles",
+      active: currentPath in ["/user-roles-list", "/create-user-role-form", "/updateuserroleform"]
+        or (currentPath == "/deleteitem" and itemToDelete == "role")
     },
     adminWebAuthorization.canManageDefinition and {
       href: "/jurisdiction?dest=definitions",
-      text: "Manage Definitions"
+      text: "Manage Definitions",
+      current: currentPath == "/jurisdiction" and destination == "definitions",
+      active: currentPath in ["/definitions", "/createdefinition", "/updatedefinition"]
+        or (currentPath == "/deleteitem" and itemToDelete == "definition")
     },
     adminWebAuthorization.canImportDefinition and {
       href: "/elasticsearch",
-      text: "Create Elasticsearch Indices"
+      text: "Create Elasticsearch Indices",
+      current: currentPath == "/elasticsearch"
     },
     adminWebAuthorization.canImportDefinition and {
       href: "/globalsearch",
-      text: "Create Global Search Indices"
+      text: "Create Global Search Indices",
+      current: currentPath == "/globalsearch"
     },
     adminWebAuthorization.canManageWelshTranslation and {
       href: "/welshDictionary",
-      text: "Welsh Translations"
+      text: "Welsh Translations",
+      current: currentPath == "/welshdictionary"
     },
     (adminWebAuthorization.canLoadWelshTranslation or adminWebAuthorization.canManageWelshTranslation) and {
       href: "/manageWelshDictionary",
-      text: "Manage Welsh Translations"
+      text: "Manage Welsh Translations",
+      current: currentPath == "/managewelshdictionary"
     }
   ]
 } %}
