@@ -50,6 +50,8 @@ describe("Home page", () => {
           const genericHeader = dom.window.document.querySelector(".govuk-generic-header");
           expect(genericHeader).not.to.be.null;
           expect(genericHeader?.querySelector(".govuk-generic-header__homepage-link")?.textContent?.trim()).to.equal("CCD Admin Web");
+          expect(genericHeader?.querySelector('a[href="/logout"]')?.textContent?.trim()).to.equal("Logout");
+          expect(dom.window.document.querySelectorAll('a[href="/logout"]')).to.have.lengthOf(1);
           expect(dom.window.document.querySelector(".govuk-header")).to.be.null;
           expect(dom.window.document.querySelector('link[rel="icon"][href="/favicon.ico"]')).not.to.be.null;
           expect(dom.window.document.querySelector('link[rel="mask-icon"]')?.getAttribute("color")).to.equal("#0b0c0c");

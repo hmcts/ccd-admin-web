@@ -23,16 +23,16 @@
     {% block headerStart %}
       <input id="currentUser" type="hidden" value="{{ user }}"/>
     {% endblock %}
-    {% set params = {
-      url: "/",
-      logoText: "CCD Admin Web",
-      classes: "app-generic-header govuk-!-font-weight-bold"
-    } %}
-    {% include "govuk/components/generic-header/template.njk" %}
+    <div class="govuk-generic-header app-generic-header govuk-!-font-weight-bold">
+      <div class="govuk-generic-header__container govuk-width-container">
+        <div class="govuk-generic-header__logo">
+          <a href="/" class="govuk-generic-header__homepage-link">CCD Admin Web</a>
+        </div>
+        <a href="/logout" class="govuk-link govuk-link--inverse govuk-link--no-underline govuk-!-font-size-19 govuk-!-font-weight-bold logout">Logout</a>
+      </div>
+    </div>
     {% include "components/menu.njk" %}
-    {% block headerEnd %}
-      <a class="govuk-button govuk-button--warning logout" href="/logout">Logout</a>
-    {% endblock %}
+    {% block headerEnd %}{% endblock %}
   </header>
 {% endblock %}
 

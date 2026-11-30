@@ -13,14 +13,20 @@
   color: var(--govuk-inverse-text-colour, #ffffff);
 }
 
+.app-generic-header .govuk-generic-header__container {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: govuk-spacing(3);
+}
+
+.app-generic-header .logout {
+  margin-left: auto;
+  margin-block: govuk-spacing(2);
+}
+
 $fa-font-path: './node_modules/font-awesome/fonts';
 $nta-font-path: './node_modules/govuk-frontend/dist/govuk/assets/fonts';
-
-.logout {
-  float: right;
-  margin-top: 10px;
-  margin-right: 10px;
-}
 
 .error {
   display: block;
