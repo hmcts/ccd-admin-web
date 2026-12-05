@@ -7454,9 +7454,9 @@ __metadata:
   linkType: hard
 
 "netmask@npm:^2.0.1":
-  version: 2.1.1
-  resolution: "netmask@npm:2.1.1"
-  checksum: 10/473430b03b09787ad80041d5df4f43d93e7d9484c2646156eee0b31b95d627983aa5ccaf2bb9fc3fb3926bcf2dab82aa41005ad90d0095eb802f9a2354b2de27
+  version: 2.1.2
+  resolution: "netmask@npm:2.1.2"
+  checksum: 10/290ed1c21e5e50f0d32611efd19cf7fd889507b1442366fdb996d7884ecaf14655e24a2e616cb015ca288bfd8d1b010ee1cc128e210646dd45dc1ad197ad5769
   languageName: node
   linkType: hard
 
