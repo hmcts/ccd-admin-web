@@ -3,7 +3,7 @@ import config from "config";
 import { Logger } from "@hmcts/nodejs-logging";
 import { setOAuthState } from "../oauth2/oauth-state";
 
-export const authCheckerUserOnlyFilter = (req: any, res: any, next: any) => {
+export const authCheckerUserOnlyFilter = async (req: any, res: any, next: any) => {
 
   const PATH_OAUTH2_REDIRECT = "/oauth2redirect";
   // let originalUrl = req.originalUrl;
@@ -16,17 +16,16 @@ export const authCheckerUserOnlyFilter = (req: any, res: any, next: any) => {
   const idamWebPublicUrl: string = config.get<string>("idam.web_public_url");
   const idamClientId: string = config.get<string>("idam.oauth2.client_id");
 
-  authorize(req)
-    .then((user) => req.authentication.user = user)
-    .then(() => next())
-    .catch((error) => {
-      logger.warn("Unsuccessful user authentication", error);
-      if (error.status === 403) {
-        next(error);
-      } else {
-        const state = setOAuthState(req);
-        res.redirect(302, `${idamWebPublicUrl}/o/authorize?response_type=code&client_id=` +
-          `${idamClientId}&redirect_uri=${REDIRECT_URI}&scope=${SCOPE}&state=${encodeURIComponent(state)}`);
-      }
-    });
+  try {
+    req.authentication.user = await authorize(req);
+  } catch (error) {
+    logger.warn("Unsuccessful user authentication", error);
+    if (typeof error === "object" && error !== null && "status" in error && error.status === 403) {
+      return next(error);
+    }
+    const state = await setOAuthState(res);
+    return res.redirect(302, `${idamWebPublicUrl}/o/authorize?response_type=code&client_id=` +
+      `${idamClientId}&redirect_uri=${REDIRECT_URI}&scope=${SCOPE}&state=${encodeURIComponent(state)}`);
+  }
+  next();
 };

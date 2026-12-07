@@ -7,8 +7,8 @@ export const COOKIE_ACCESS_TOKEN = "accessToken";
 export const COOKIE_ID_TOKEN = "idToken";
 const router = express.Router();
 
-export const oauth2redirect = (req: any, res: any, next: any) => {
-  if (!consumeOAuthState(req, req.query.state)) {
+export const oauth2redirect = async (req: any, res: any, next: any) => {
+  if (!(await consumeOAuthState(req, res, req.query.state))) {
     const error: any = new Error("Invalid OAuth2 state parameter");
     error.status = 400;
 
@@ -20,24 +20,21 @@ export const oauth2redirect = (req: any, res: any, next: any) => {
     // Note: This *must not* include any query string.
     const redirect = `${req.protocol}://${req.get("host")}${req.originalUrl}`
       .replace("https://", "").split("?", 1)[0];
-    accessTokenRequest(req, redirect)
-      .then((result) => {
-        res.cookie(COOKIE_ID_TOKEN, result.id_token,
-          {
-            httpOnly: true,
-            maxAge: result.expires_in * 1000,
-            secure : config.get("security.secure_auth_cookie_enabled"),
-          });
-        res.cookie(COOKIE_ACCESS_TOKEN, result.access_token,
-          {
-            httpOnly: true,
-            maxAge: result.expires_in * 1000,
-            secure : config.get<boolean>("security.secure_auth_cookie_enabled"),
-          });
-        // Redirect to / (index)
-        res.redirect(302, "/");
-      })
-      .catch((err) => next(err));
+    const result = await accessTokenRequest(req, redirect);
+    res.cookie(COOKIE_ID_TOKEN, result.id_token,
+      {
+        httpOnly: true,
+        maxAge: result.expires_in * 1000,
+        secure : config.get("security.secure_auth_cookie_enabled"),
+      });
+    res.cookie(COOKIE_ACCESS_TOKEN, result.access_token,
+      {
+        httpOnly: true,
+        maxAge: result.expires_in * 1000,
+        secure : config.get<boolean>("security.secure_auth_cookie_enabled"),
+      });
+    // Redirect to / (index)
+    res.redirect(302, "/");
   } else {
     throw new Error("Unable to obtain access token - no OAuth2 code provided");
   }

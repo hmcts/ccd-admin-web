@@ -38,7 +38,7 @@ describe("authCheckerUserOnlyFilter", () => {
     };
 
     oauthState = {
-      setOAuthState: sinon.stub().returns(state),
+      setOAuthState: sinon.stub().resolves(state),
     };
 
     const config = {
@@ -101,7 +101,7 @@ describe("authCheckerUserOnlyFilter", () => {
           try {
             assert.equal(code, 302);
             assert.equal(url, completeUrl);
-            expect(oauthState.setOAuthState).to.have.been.calledWith(req);
+            expect(oauthState.setOAuthState).to.have.been.calledWith(res);
             done();
           } catch (e) {
             done(e);

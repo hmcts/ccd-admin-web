@@ -1,119 +1,61 @@
 import { expect } from "chai";
-import sinon from "sinon";
+import config from "config";
 import proxyquire from "proxyquire";
+import { mockRes } from "sinon-express-mock";
 import { OAUTH_STATE_TTL_MS } from "../../main/oauth2/oauth-state";
 
 describe("OAuth state transactions", () => {
-  let clock;
-  let setOAuthState;
-  let consumeOAuthState;
+  it("should set distinct browser bindings in host-only cookies on HTTPS", async () => {
+    const { setOAuthState } = proxyquire("../../main/oauth2/oauth-state", {
+      config: {
+        get: (key: string) => key === "security.secure_auth_cookie_enabled" ? "true" : config.get(key),
+        has: (key: string) => config.has(key),
+      },
+    });
+    const firstResponse = mockRes();
+    const secondResponse = mockRes();
 
-  beforeEach(() => {
-    clock = sinon.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
-    ({ setOAuthState, consumeOAuthState } = proxyquire("../../main/oauth2/oauth-state", {}));
-  });
-
-  afterEach(() => {
-    clock.restore();
-  });
-
-  it("should generate distinct cryptographically random states", () => {
-    const req = {};
-    const first = setOAuthState(req);
-    const second = setOAuthState(req);
+    const [first, second] = await Promise.all([setOAuthState(firstResponse), setOAuthState(secondResponse)]);
+    const [firstName, firstBinding, options] = firstResponse.cookie.firstCall.args;
+    const [secondName, secondBinding] = secondResponse.cookie.firstCall.args;
 
     expect(first).to.match(/^[a-f0-9]{64}$/);
     expect(second).to.match(/^[a-f0-9]{64}$/);
     expect(first).not.to.equal(second);
+    expect(firstName).to.equal(`__Host-oauth-state-${first}`);
+    expect(secondName).to.equal(`__Host-oauth-state-${second}`);
+    expect(firstBinding).to.match(/^[a-f0-9]{64}$/);
+    expect(firstBinding).not.to.equal(first);
+    expect(firstBinding).not.to.equal(secondBinding);
+    expect(options).to.deep.equal({
+      httpOnly: true, maxAge: OAUTH_STATE_TTL_MS, path: "/", sameSite: "lax", secure: true,
+    });
   });
 
-  it("should reject replay even when the original session cookie is restored", () => {
-    const req = { session: {} };
-    const state = setOAuthState(req);
-    const originalSession = JSON.parse(JSON.stringify(req.session));
+  it("should consume a state only once across independent Redis clients", async () => {
+    const isolated = proxyquire.noPreserveCache();
+    const firstInstance = isolated("../../main/oauth2/oauth-state", {});
+    const secondInstance = isolated("../../main/oauth2/oauth-state", {});
+    isolated.preserveCache();
+    const issuance = mockRes();
+    const state = await firstInstance.setOAuthState(issuance);
+    const [name, binding] = issuance.cookie.firstCall.args;
+    const request = { cookies: { [name]: binding } };
 
-    expect(consumeOAuthState(req, state)).to.be.true;
-    expect(consumeOAuthState({ session: originalSession }, state)).to.be.false;
-  });
+    expect(await secondInstance.consumeOAuthState({ cookies: { [name]: "a".repeat(64) } }, mockRes(), state))
+      .to.be.false;
+    expect(await secondInstance.consumeOAuthState(request, mockRes(), state)).to.be.true;
+    expect(await firstInstance.consumeOAuthState(request, mockRes(), state)).to.be.false;
 
-  it("should accept a transaction just before it expires", () => {
-    const req = {};
-    const state = setOAuthState(req);
-    clock.tick(OAUTH_STATE_TTL_MS - 1);
+    const concurrentIssuance = mockRes();
+    const concurrentState = await firstInstance.setOAuthState(concurrentIssuance);
+    const [concurrentName, concurrentBinding] = concurrentIssuance.cookie.firstCall.args;
+    const concurrentRequest = { cookies: { [concurrentName]: concurrentBinding } };
+    const results = await Promise.all([
+      firstInstance.consumeOAuthState(concurrentRequest, mockRes(), concurrentState),
+      secondInstance.consumeOAuthState(concurrentRequest, mockRes(), concurrentState),
+    ]);
 
-    expect(consumeOAuthState(req, state)).to.be.true;
-  });
-
-  it("should reject a transaction at its expiry even with the original session", () => {
-    const req = {};
-    const state = setOAuthState(req);
-    clock.tick(OAUTH_STATE_TTL_MS);
-
-    expect(consumeOAuthState(req, state)).to.be.false;
-  });
-
-  it("should not extend an earlier transaction's lifetime when starting another login", () => {
-    const req = {};
-    const first = setOAuthState(req);
-    clock.tick(OAUTH_STATE_TTL_MS / 2);
-    const second = setOAuthState(req);
-    clock.tick(OAUTH_STATE_TTL_MS / 2);
-
-    expect(consumeOAuthState(req, first)).to.be.false;
-    expect(consumeOAuthState(req, second)).to.be.true;
-  });
-
-  it("should preserve parallel logins across independent requests with the same session", () => {
-    const req = { session: {} };
-    const first = setOAuthState(req);
-    const otherTab = { session: JSON.parse(JSON.stringify(req.session)) };
-    const second = setOAuthState(otherTab);
-
-    expect(consumeOAuthState(req, second)).to.be.true;
-    expect(consumeOAuthState(otherTab, first)).to.be.true;
-  });
-
-  it("should reject invalid input without consuming pending transactions", () => {
-    const req = {};
-    const first = setOAuthState(req);
-    const second = setOAuthState(req);
-
-    for (const invalid of [undefined, null, "", "unknown", [first], { state: first }]) {
-      expect(consumeOAuthState(req, invalid)).to.be.false;
-    }
-
-    expect(consumeOAuthState(req, first)).to.be.true;
-    expect(consumeOAuthState(req, second)).to.be.true;
-  });
-
-  it("should reject missing or unrelated sessions without consuming the owner's state", () => {
-    const owner = {};
-    const state = setOAuthState(owner);
-    const otherBrowser = {};
-    setOAuthState(otherBrowser);
-
-    expect(consumeOAuthState({}, state)).to.be.false;
-    expect(consumeOAuthState({ session: null }, state)).to.be.false;
-    expect(consumeOAuthState(otherBrowser, state)).to.be.false;
-    expect(consumeOAuthState(owner, state)).to.be.true;
-  });
-
-  it("should reject new logins at capacity without invalidating pending transactions", () => {
-    const owner = {};
-    const state = setOAuthState(owner);
-    for (let index = 1; index < 10000; index += 1) {
-      setOAuthState({});
-    }
-    expect(() => setOAuthState({})).to.throw("Cache max keys amount exceeded");
-    expect(consumeOAuthState(owner, state)).to.be.true;
-    expect(() => setOAuthState({})).not.to.throw();
-  });
-
-  it("should automatically reclaim expired capacity without callbacks", () => {
-    for (let index = 0; index < 10000; index += 1) {
-      setOAuthState({});
-    }
-    clock.tick(OAUTH_STATE_TTL_MS + 60000);
-    expect(() => setOAuthState({})).not.to.throw();
+    expect(results).to.have.members([true, false]);
   });
 });

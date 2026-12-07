@@ -55,13 +55,13 @@
     "formidable": "^3.5.4",
     "govuk-frontend": "^5.14.0",
     "helmet": "^8.3.0",
+    "ioredis": "^5.11.1",
     "jquery": "^4.0.0",
     "jquery-validation": "^1.22.1",
     "js-yaml": "^4.3.2",
     "jsdom": "^29.1.1",
     "jwt-decode": "^4.0.0",
     "multer": "^2.3.0",
-    "node-cache": "^5.1.2",
     "node-fetch": "^3.3.2",
     "nunjucks": "^3.2.4",
     "on-headers": "^1.1.0",
@@ -132,7 +132,8 @@
       "tsx"
     ],
     "file": [
-      "src/test/support/nock-verification.js"
+      "src/test/support/nock-verification.js",
+      "src/test/support/oauth-state-redis.ts"
     ],
     "exit": true,
     "reporter": "./src/test/reporters/jenkins.js",

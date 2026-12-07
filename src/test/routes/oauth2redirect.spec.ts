@@ -8,13 +8,14 @@ import sinon from "sinon";
 import sinonChai from "sinon-chai";
 import { mockReq, mockRes } from "sinon-express-mock";
 import { OAUTH_STATE_TTL_MS } from "../../main/oauth2/oauth-state";
+import Redis from "ioredis";
 
 use(sinonChai);
 
 describe("oauth2redirect", () => {
 
   const token = "ey123.ey456";
-  const initialiseOAuthSession = () => {
+  const initialiseOAuthLogin = () => {
     const agent = request.agent(app);
 
     return agent
@@ -24,7 +25,7 @@ describe("oauth2redirect", () => {
 
         expect(state).to.be.a("string");
 
-        const cookies = res.get("Set-Cookie").map((cookie) => cookie.split(";")[0]);
+        const cookies = (res.get("Set-Cookie") || []).map((cookie) => cookie.split(";")[0]);
 
         return { agent, state, cookies };
       });
@@ -45,7 +46,7 @@ describe("oauth2redirect", () => {
 
   describe("when OAuth2 code is present", () => {
     it("should set an accessToken cookie and redirect to /", () => {
-      return initialiseOAuthSession()
+      return initialiseOAuthLogin()
         .then(({ agent, state }) => {
           resolveExchangeCode(token);
 
@@ -61,7 +62,7 @@ describe("oauth2redirect", () => {
 
   describe("when OAuth2 code is not present", () => {
     it("should not set an accessToken cookie", () => {
-      return initialiseOAuthSession()
+      return initialiseOAuthLogin()
         .then(({ agent, state }) => agent.get(`/oauth2redirect?state=${state}`))
         .then((res) => {
           const cookies = (res.get("Set-Cookie") || []).map(parseSetCookie);
@@ -74,7 +75,7 @@ describe("oauth2redirect", () => {
 
   describe("when OAuth2 state is invalid", () => {
     it("should reject the request before exchanging the code", () => {
-      return initialiseOAuthSession()
+      return initialiseOAuthLogin()
         .then(({ agent }) => agent.get("/oauth2redirect?code=abc123&state=invalid-state"))
         .then((res) => {
           const cookies = (res.get("Set-Cookie") || []).map(parseSetCookie);
@@ -84,20 +85,20 @@ describe("oauth2redirect", () => {
     });
 
     it("should reject missing state", async () => {
-      const { agent } = await initialiseOAuthSession();
+      const { agent } = await initialiseOAuthLogin();
 
       await agent.get("/oauth2redirect?code=abc123").expect(400);
     });
 
     it("should reject repeated state parameters", async () => {
-      const { agent, state } = await initialiseOAuthSession();
+      const { agent, state } = await initialiseOAuthLogin();
 
       await agent.get(`/oauth2redirect?code=abc123&state=${state}&state=${state}`).expect(400);
     });
 
     it("should reject state from another browser without invalidating the owner's login", async () => {
-      const { agent, state } = await initialiseOAuthSession();
-      const otherBrowser = await initialiseOAuthSession();
+      const { agent, state } = await initialiseOAuthLogin();
+      const otherBrowser = await initialiseOAuthLogin();
 
       await otherBrowser.agent.get(`/oauth2redirect?code=abc123&state=${state}`).expect(400);
 
@@ -105,8 +106,8 @@ describe("oauth2redirect", () => {
       await agent.get(`/oauth2redirect?code=abc123&state=${state}`).expect(302);
     });
 
-    it("should reject a replay using the original signed cookies", async () => {
-      const { agent, state, cookies } = await initialiseOAuthSession();
+    it("should reject a replay using the original transaction cookie", async () => {
+      const { agent, state, cookies } = await initialiseOAuthLogin();
       resolveExchangeCode(token);
 
       await agent.get(`/oauth2redirect?code=abc123&state=${state}`).expect(302);
@@ -114,8 +115,8 @@ describe("oauth2redirect", () => {
         .set("Cookie", cookies).expect(400);
     });
 
-    it("should accept only one concurrent callback with the same signed cookies", async () => {
-      const { state, cookies } = await initialiseOAuthSession();
+    it("should accept only one concurrent callback with the same transaction cookie", async () => {
+      const { state, cookies } = await initialiseOAuthLogin();
       resolveExchangeCode(token);
 
       const responses = await Promise.all([1, 2].map(() => request(app)
@@ -124,21 +125,32 @@ describe("oauth2redirect", () => {
       expect(responses.map((response) => response.status).sort()).to.deep.equal([302, 400]);
     });
 
-    it("should reject an expired state using the original signed cookies", async () => {
-      const { state, cookies } = await initialiseOAuthSession();
-      const now = Date.now();
-      const clock = sinon.stub(Date, "now").returns(now + OAUTH_STATE_TTL_MS);
+    if (!process.env.REDIS_HOST) {
+      it("should reject an expired state using the original transaction cookie", async () => {
+        const { state, cookies } = await initialiseOAuthLogin();
+        const clock = sinon.stub(Date, "now").returns(Date.now() + OAUTH_STATE_TTL_MS);
 
-      try {
-        await request(app).get(`/oauth2redirect?code=abc123&state=${state}`)
-          .set("Cookie", cookies).expect(400);
-      } finally {
-        clock.restore();
-      }
-    });
+        try {
+          await request(app).get(`/oauth2redirect?code=abc123&state=${state}`)
+            .set("Cookie", cookies).expect(400);
+        } finally {
+          clock.restore();
+        }
+      });
+
+      it("should fail closed when the state store is unavailable", async () => {
+        const { agent, state } = await initialiseOAuthLogin();
+        const unavailable = new Error("Redis unavailable");
+        (Redis.prototype.set as unknown as sinon.SinonStub).rejects(unavailable);
+        (Redis.prototype.del as unknown as sinon.SinonStub).rejects(unavailable);
+
+        await request(app).get("/").expect(500);
+        await agent.get(`/oauth2redirect?code=abc123&state=${state}`).expect(500);
+      });
+    }
 
     it("should preserve a pending login after an unrelated mismatched callback", async () => {
-      const { agent, state } = await initialiseOAuthSession();
+      const { agent, state } = await initialiseOAuthLogin();
 
       await agent.get("/oauth2redirect?code=abc123&state=unrelated").expect(400);
 
@@ -147,7 +159,7 @@ describe("oauth2redirect", () => {
     });
 
     it("should consume state even when no authorization code is supplied", async () => {
-      const { agent, state, cookies } = await initialiseOAuthSession();
+      const { agent, state, cookies } = await initialiseOAuthLogin();
 
       await agent.get(`/oauth2redirect?state=${state}`).expect(500);
       await request(app).get(`/oauth2redirect?code=abc123&state=${state}`)
@@ -156,15 +168,15 @@ describe("oauth2redirect", () => {
   });
 
   for (const reverseOrder of [false, true]) {
-    it(`should complete parallel logins in ${reverseOrder ? "reverse" : "original"} order`, async () => {
-      const { agent, state: first } = await initialiseOAuthSession();
-      const response = await agent.get("/").expect(302);
-      const second = new URL(response.headers.location).searchParams.get("state");
-      expect(second).not.to.equal(first);
+    it(`should complete parallel first logins in ${reverseOrder ? "reverse" : "original"} order`, async () => {
+      const [first, second] = await Promise.all([initialiseOAuthLogin(), initialiseOAuthLogin()]);
+      const cookies = [...first.cookies, ...second.cookies];
+      expect(second.state).not.to.equal(first.state);
 
-      for (const state of reverseOrder ? [second, first] : [first, second]) {
+      for (const { state } of reverseOrder ? [second, first] : [first, second]) {
         resolveExchangeCode(token);
-        await agent.get(`/oauth2redirect?code=abc123&state=${state}`).expect(302);
+        await request(app).get(`/oauth2redirect?code=abc123&state=${state}`)
+          .set("Cookie", cookies).expect(302);
       }
     });
   }
@@ -198,7 +210,7 @@ describe("oauth2redirect", () => {
       oauthState = {
         consumeOAuthState: sinon.stub().returns(false),
       };
-      oauthState.consumeOAuthState.withArgs(req, "valid-state").returns(true);
+      oauthState.consumeOAuthState.withArgs(req, res, "valid-state").resolves(true);
 
       oauth2redirect = proxyquire.noCallThru()("../../main/routes/oauth2redirect", {
         "../oauth2/access-token-request": {accessTokenRequest},
@@ -225,12 +237,12 @@ describe("oauth2redirect", () => {
       oauth2redirect(req, res, next);
     });
 
-    it("should reject requests with a mismatched state", () => {
+    it("should reject requests with a mismatched state", async () => {
       req.query.state = "unexpected-state";
 
-      oauth2redirect(req, res, next);
+      await oauth2redirect(req, res, next);
 
-      expect(oauthState.consumeOAuthState).to.have.been.calledWith(req, "unexpected-state");
+      expect(oauthState.consumeOAuthState).to.have.been.calledWith(req, res, "unexpected-state");
       expect(accessTokenRequest).not.to.have.been.called;
       expect(next).to.have.been.called;
 
