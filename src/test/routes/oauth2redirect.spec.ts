@@ -61,14 +61,14 @@ describe("oauth2redirect", () => {
   });
 
   describe("when OAuth2 code is not present", () => {
-    it("should not set an accessToken cookie", () => {
+    it("should return 400 and not set an accessToken cookie", () => {
       return initialiseOAuthLogin()
         .then(({ agent, state }) => agent.get(`/oauth2redirect?state=${state}`))
         .then((res) => {
           const cookies = (res.get("Set-Cookie") || []).map(parseSetCookie);
           expect(cookies.some((c) => c[`${COOKIE_ACCESS_TOKEN}`] === token)).to.be.false;
-          expect(res.status).to.equal(500);
-          expect(res.text).includes("Error: Unable to obtain access token - no OAuth2 code provided");
+          expect(res.status).to.equal(400);
+          expect(res.text).includes("Unable to obtain access token - no OAuth2 code provided");
         });
     });
   });
@@ -161,7 +161,7 @@ describe("oauth2redirect", () => {
     it("should consume state even when no authorization code is supplied", async () => {
       const { agent, state, cookies } = await initialiseOAuthLogin();
 
-      await agent.get(`/oauth2redirect?state=${state}`).expect(500);
+      await agent.get(`/oauth2redirect?state=${state}`).expect(400);
       await request(app).get(`/oauth2redirect?code=abc123&state=${state}`)
         .set("Cookie", cookies).expect(400);
     });

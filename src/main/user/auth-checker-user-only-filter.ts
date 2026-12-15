@@ -24,8 +24,9 @@ export const authCheckerUserOnlyFilter = async (req: any, res: any, next: any) =
       return next(error);
     }
     const state = await setOAuthState(res);
+    const prompt = req.session?.forceLogin ? "&prompt=login" : "";
     return res.redirect(302, `${idamWebPublicUrl}/o/authorize?response_type=code&client_id=` +
-      `${idamClientId}&redirect_uri=${REDIRECT_URI}&scope=${SCOPE}&state=${encodeURIComponent(state)}`);
+      `${idamClientId}&redirect_uri=${REDIRECT_URI}&scope=${SCOPE}&state=${encodeURIComponent(state)}${prompt}`);
   }
   next();
 };
