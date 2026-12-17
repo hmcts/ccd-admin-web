@@ -1,6 +1,7 @@
 import { expect, test } from "./fixtures";
 import { GOVUK_ERROR_TEXT_COLOURS } from "../support/assertionData";
 import { mockDefinitionFormNavigation } from "./mocks/form-navigation.mocks";
+import { mockFormSubmission } from "./mocks/form-submission.mocks";
 
 test.describe("definition administration UI - negative", () => {
   test.beforeEach(async ({ adminWebPage }) => {
@@ -9,10 +10,11 @@ test.describe("definition administration UI - negative", () => {
   });
 
   test("rejects a definition without a description", async ({ definitionsPage, page }) => {
-    await mockDefinitionFormNavigation(page);
+    const submission = await mockFormSubmission(page, "/createdefinition");
+    const jurisdiction = await mockDefinitionFormNavigation(page);
     await definitionsPage.openJurisdictionSelection();
 
-    await expect(definitionsPage.form).toBeVisible();
+    await expect(definitionsPage.jurisdictionId).toHaveText(jurisdiction);
     await definitionsPage.submitButton.click();
     await expect(definitionsPage.descriptionValidationError).toHaveText("Enter a description");
     await expect(definitionsPage.descriptionValidationError).toHaveClass(/govuk-error-message/);
@@ -20,6 +22,7 @@ test.describe("definition administration UI - negative", () => {
       (element) => getComputedStyle(element).color,
     );
     expect(GOVUK_ERROR_TEXT_COLOURS).toContain(errorColour);
+    expect(submission.count).toBe(0);
   });
 
   test("requires a delete decision", async ({ deleteConfirmationPage, page }) => {
