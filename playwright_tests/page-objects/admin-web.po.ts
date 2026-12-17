@@ -66,7 +66,7 @@ export class AdminWebPage {
         pageMarker: page.locator('form[action="/manageWelshDictionary"] #file'),
       },
     ];
-    this.logoutLink = page.locator("a.govuk-button.logout");
+    this.logoutLink = page.locator(".govuk-generic-header").getByRole("link", { name: "Logout", exact: true });
   }
 
   async goto(): Promise<void> {
