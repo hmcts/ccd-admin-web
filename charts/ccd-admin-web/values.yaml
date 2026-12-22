@@ -25,6 +25,9 @@ nodejs:
     IDAM_SERVICE_NAME: ccd_admin
     SECURE_AUTH_COOKIE_ENABLED: true
     IDAM_OAUTH2_CLIENT_ID: ccd_admin
+    REDIS_HOST: ccd-activity-service-{{ .Values.global.environment }}.redis.cache.windows.net
+    REDIS_PORT: 6380
+    REDIS_SSL_ENABLED: true
 
     IDAM_S2S_URL: http://rpe-service-auth-provider-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal
     IDAM_WEB_PUBLIC_URL: https://idam-web-public.{{ .Values.global.environment }}.platform.hmcts.net
@@ -55,6 +58,7 @@ nodejs:
     ccd:
       secrets:
         - session-keys
+        - activity-redis-password
         - microservicekey-ccd-admin
         - ccd-admin-web-oauth2-client-secret
         - AppInsightsInstrumentationKey
