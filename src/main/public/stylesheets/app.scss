@@ -115,3 +115,26 @@ hr {
   font-weight: 700;
   text-decoration: none;
 }
+
+// Keep long case types and filenames from forcing the import audit table wider.
+.import-audits-table {
+  width: 100%;
+  table-layout: fixed;
+
+  th:nth-child(1),
+  td:nth-child(1) { width: 20%; }
+
+  th:nth-child(2),
+  td:nth-child(2) { width: 20%; }
+
+  th:nth-child(3),
+  td:nth-child(3) { width: 25%; }
+
+  th:nth-child(4),
+  td:nth-child(4) { width: 35%; }
+
+  th,
+  td {
+    overflow-wrap: anywhere;
+  }
+}
