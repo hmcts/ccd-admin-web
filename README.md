@@ -22,6 +22,10 @@ The following environment variables are required:
 |--------------------------------------|---------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | ADMINWEB_IMPORT_URL                  | http://localhost:4451/import | URL of the Case Definition Store API `import` endpoint. default for the dockerised local instance.                                              |
 | SESSION_KEYS                         | - | JSON array of at least two unique session cookie signing keys, for example `["long-random-key-1","long-random-key-2"]`. In deployed environments `session-keys` Key Vault secret. |
+| REDIS_HOST                           | 127.0.0.1 | Host of the Redis 6.0+ instance shared by all replicas for pending OAuth logins. Deployed environments use the CCD Case Activity Redis host. |
+| REDIS_PORT                           | 6379 | Redis port. Deployed environments use the TLS port 6380. |
+| REDIS_SSL_ENABLED                    | false | Enable TLS for Redis. The Helm chart enables TLS. |
+| REDIS_PASSWORD                       | - | Redis password. Deployed environments use the existing `activity-redis-password` CCD Key Vault secret. |
 | ADMINWEB_UPLOAD_DICTIONARY_FILE_PATH | - | Path to local dir for upload.                                                                                                                                          |
 | APPINSIGHTS_INSTRUMENTATIONKEY       | - | Secret for Microsoft Insights logging, can be a dummy string in local.                                                                                                 |
 | IDAM_ADMIN_WEB_SERVICE_KEY           | - | Case Admin Web's IdAM S2S micro-service secret key. This must match the IdAM instance it's being run against.                                                          |
@@ -43,12 +47,16 @@ yarn setup
 
 ### Running
 
+Start Redis on port 6379 for local sign-in or use the Redis environment variables to point to a running instance. The Docker Compose app uses its bundled Redis service.
+
 Start the application by executing the following command:
 ```bash
 yarn start
 ```
 
 To be able to log on and use the application you have to have a IDAM user with `ccd-import` role created.
+
+The unit suite uses a Redis test double by default. Set `REDIS_HOST` and any needed connection settings when running `yarn test` to exercise a real test Redis instance.
 
 ### Functional tests
 

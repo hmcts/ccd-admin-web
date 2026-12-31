@@ -14,10 +14,13 @@ describe("authCheckerUserOnlyFilter", () => {
   const clientId = "ccd_admin";
   const scope = "testscope";
   const redirectUri = encodeURIComponent("http://localhost/oauth2redirect");
-  const completeUrl = `${loginUrl}/o/authorize?response_type=code&client_id=${clientId}&redirect_uri=${redirectUri}&scope=${scope}`;
+  const state = "generated-state";
+  const completeUrl = `${loginUrl}/o/authorize?response_type=code&client_id=${clientId}`
+    + `&redirect_uri=${redirectUri}&scope=${scope}&state=${encodeURIComponent(state)}`;
 
   let req;
   let res;
+  let oauthState;
   let userRequestAuthorizer;
   let filter;
 
@@ -34,6 +37,10 @@ describe("authCheckerUserOnlyFilter", () => {
       authorize: sinon.stub(),
     };
 
+    oauthState = {
+      setOAuthState: sinon.stub().resolves(state),
+    };
+
     const config = {
       get: sinon.stub(),
     };
@@ -43,6 +50,7 @@ describe("authCheckerUserOnlyFilter", () => {
     config.get.withArgs("idam.oauth2.scope").returns(scope);
 
     filter = proxyquire("../../main/user/auth-checker-user-only-filter", {
+      "../oauth2/oauth-state": oauthState,
       "./user-request-authorizer": userRequestAuthorizer,
       "config": config,
     }).authCheckerUserOnlyFilter;
@@ -89,12 +97,11 @@ describe("authCheckerUserOnlyFilter", () => {
 
     it("should redirect to the IdAM login URL", (done) => {
       res = {
-        redirect: (code, url) => {
+        redirect: (code: number, url: string) => {
           try {
             assert.equal(code, 302);
-            expect(url.startsWith(`${completeUrl}&state=`)).to.equal(true);
-            expect(req.session.oauthState).to.match(/^[a-f0-9]{64}$/);
-            expect(url).to.contain(`state=${encodeURIComponent(req.session.oauthState)}`);
+            assert.equal(url, completeUrl);
+            expect(oauthState.setOAuthState).to.have.been.calledWith(res);
             done();
           } catch (e) {
             done(e);
@@ -103,12 +110,7 @@ describe("authCheckerUserOnlyFilter", () => {
       };
 
       filter(req, res, (err) => {
-        try {
-          expect(err).to.be.undefined;
-          done();
-        } catch (e) {
-          done(e);
-        }
+        expect(err).to.equal(error);
       });
     });
   });

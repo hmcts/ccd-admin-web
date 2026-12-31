@@ -1,4 +1,12 @@
 useCSRFProtection: USE_CSRF_PROTECTION
+redis:
+  host: REDIS_HOST
+  port:
+    __name: REDIS_PORT
+    __format: number
+  ssl:
+    __name: REDIS_SSL_ENABLED
+    __format: boolean
 security:
   referrerPolicy: SECURITY_REFERRER_POLICY
   hpkp:
@@ -40,6 +48,7 @@ secrets:
     session-keys:
       __name: SESSION_KEYS
       __format: json
+    activity-redis-password: REDIS_PASSWORD
     microservicekey-ccd-admin: IDAM_ADMIN_WEB_SERVICE_KEY
     ccd-admin-web-oauth2-client-secret: IDAM_OAUTH2_AW_CLIENT_SECRET
     AppInsightsInstrumentationKey: APPINSIGHTS_INSTRUMENTATIONKEY

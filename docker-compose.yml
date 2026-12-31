@@ -1,4 +1,7 @@
 services:
+  redis:
+    image: redis:6.0-alpine
+
   # TODO: change this name to match the name of your app
   ccd-admin-web:
     build:
@@ -7,6 +10,10 @@ services:
         - http_proxy
         - https_proxy
         - no_proxy
+    depends_on:
+      - redis
+    environment:
+      REDIS_HOST: redis
     ports:
       # TODO: change this mapping to map the port your application listens on
       - 3100:3100
